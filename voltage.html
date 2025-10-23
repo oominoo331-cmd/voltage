@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>전압-전류 그래프 시뮬레이터</title>
+  <style>
+    :root{--bg:#0f172a;--card:#0b1220;--muted:#94a3b8;--accent:#60a5fa}
+    *{box-sizing:border-box;font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif}
+    body{margin:0;background:linear-gradient(180deg,#071226 0%,#07182b 100%);color:#e6eef8;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+    .wrap{width:100%;max-width:1000px}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .grid{display:grid;grid-template-columns:360px 1fr;gap:16px}
+    .card{background:var(--card);padding:14px;border-radius:12px;box-shadow:0 6px 20px rgba(2,6,23,0.6)}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+    input, textarea{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .row{display:flex;gap:8px;align-items:center;margin-top:8px}
+    .btn{background:var(--accent);border:none;padding:8px 12px;border-radius:8px;color:#04263b;font-weight:600;cursor:pointer}
+    .btn.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+    .small{font-size:12px;color:var(--muted)}
+    canvas{background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00));border-radius:8px}
+    .info{margin-top:10px;font-size:13px;color:var(--muted)}
+    .error{color:#ff7b7b;font-weight:600}
+    footer{margin-top:12px;color:var(--muted);font-size:13px}
+    @media (max-width:900px){.grid{grid-template-columns:1fr;}.card{padding:12px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>전압-전류 그래프 시뮬레이터</h1>
+      <div class="small">전류(I, X)와 전압(V, Y) 값을 입력하여 산점도/선 그래프로 표현합니다.</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <label for="currentInput">전류 값 (I, X, 쉼표/공백/줄바꿈)</label>
+        <textarea id="currentInput">0,1,2,3,4,5</textarea>
+
+        <label for="voltageInput" style="margin-top:12px">전압 값 (V, Y, 쉼표/공백/줄바꿈)</label>
+        <textarea id="voltageInput">0,5,10,15,20,25</textarea>
+
+        <div class="row" style="margin-top:12px">
+          <button class="btn" id="updateBtn">그래프 그리기</button>
+          <select id="typeSelect" class="small" style="padding:8px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit">
+            <option value="scatter">산점도</option>
+            <option value="line">선 그래프</option>
+          </select>
+        </div>
+
+        <div class="info">X, Y 두 데이터를 동일한 개수로 입력해야 제대로 표시됩니다.</div>
+        <div style="margin-top:8px"><span class="error" id="errorMsg"></span></div>
+      </div>
+
+      <div class="card">
+        <canvas id="chartCanvas" height="420"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    function parseNumbers(text){
+      if(!text) return [];
+      const tokens = text.split(/[\s,]+/).filter(Boolean);
+      return tokens.map(t => Number(t.replace(/[^0-9.+\-eE]/g,''))).filter(n => !isNaN(n));
+    }
+
+    const currentInput = document.getElementById('currentInput');
+    const voltageInput = document.getElementById('voltageInput');
+    const updateBtn = document.getElementById('updateBtn');
+    const typeSelect = document.getElementById('typeSelect');
+    const errorMsg = document.getElementById('errorMsg');
+
+    const ctx = document.getElementById('chartCanvas').getContext('2d');
+    let chart = new Chart(ctx, {
+      type: 'scatter',
+      data: { datasets: [{ label: '전압-전류', data: [], showLine: false, borderColor:'#f97316', backgroundColor:'#60a5fa' }] },
+      options: {
+        responsive:true, maintainAspectRatio:false,
+        scales: {
+          x: { type: 'linear', position:'bottom', title:{display:true,text:'전류 (I)'} },
+          y: { title:{display:true,text:'전압 (V)'} }
+        },
+        plugins:{ legend:{ display:false } }
+      }
+    });
+
+    function updatePlot(){
+      errorMsg.textContent='';
+      const current = parseNumbers(currentInput.value);
+      const voltage = parseNumbers(voltageInput.value);
+      if(current.length===0 || voltage.length===0){
+        errorMsg.textContent='전류 또는 전압 값이 비어있습니다.';
+        chart.data.datasets[0].data=[];
+        chart.update();
+        return;
+      }
+      const n = Math.min(current.length, voltage.length);
+      if(current.length !== voltage.length) errorMsg.textContent = `값 개수가 다르므로 처음 ${n}개만 표시합니다.`;
+      const points = [];
+      for(let i=0;i<n;i++) points.push({x:current[i],y:voltage[i]});
+      chart.config.type = typeSelect.value==='line' ? 'line' : 'scatter';
+      chart.data.datasets[0].data = points;
+      chart.data.datasets[0].showLine = typeSelect.value==='line';
+      chart.update();
+    }
+
+    updateBtn.addEventListener('click',updatePlot);
+    typeSelect.addEventListener('change',updatePlot);
+    window.addEventListener('load',updatePlot);
+  </script>
+</body>
+</html>
